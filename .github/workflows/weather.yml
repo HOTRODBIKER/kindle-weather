@@ -1,1 +1,50 @@
+name: Update weather image
 
+on:
+  schedule:
+    - cron: "*/30 * * * *"   # every 30 minutes (GitHub may delay runs by a few minutes)
+  workflow_dispatch:          # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core
+          pip install pillow requests
+
+      - name: Render weather image
+        run: python render_weather.py
+        env:
+          # Optional: set under Settings > Secrets and variables > Actions > Variables.
+          # Defaults in the script are Austin, TX.
+          WX_LAT: ${{ vars.WX_LAT }}
+          WX_LON: ${{ vars.WX_LON }}
+          WX_PLACE: ${{ vars.WX_PLACE }}
+          WX_TZ: ${{ vars.WX_TZ }}
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
